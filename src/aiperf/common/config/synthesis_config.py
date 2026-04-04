@@ -76,6 +76,46 @@ class SynthesisConfig(BaseConfig):
         CLIParameter(name=("--synthesis-max-osl",), group=_CLI_GROUP),
     ] = None
 
+    turn_stride: Annotated[
+        int,
+        Field(
+            default=1,
+            ge=1,
+            description=(
+                "Keep every Nth turn per session. Stride > 1 forces more uncached "
+                "tokens between consecutive requests by skipping intermediate turns "
+                "that would otherwise warm the prefix cache."
+            ),
+        ),
+        CLIParameter(name=("--turn-stride",), group=_CLI_GROUP),
+    ] = 1
+
+    break_sessions: Annotated[
+        bool,
+        Field(
+            default=False,
+            description=(
+                "Treat every turn as an independent session. Each request starts with "
+                "an empty prefix cache, so the entire input is uncached. Combine with "
+                "--synthesis-min-isl to select turns at a specific ISL range."
+            ),
+        ),
+        CLIParameter(name=("--break-sessions",), group=_CLI_GROUP),
+    ] = False
+
+    min_isl: Annotated[
+        int | None,
+        Field(
+            default=None,
+            ge=1,
+            description=(
+                "Minimum input sequence length. Traces with input_length < min_isl are "
+                "skipped. For messages-format traces, ISL is estimated from message content."
+            ),
+        ),
+        CLIParameter(name=("--synthesis-min-isl",), group=_CLI_GROUP),
+    ] = None
+
     def should_synthesize(self) -> bool:
         """Check if synthesis should be auto-triggered based on non-default values.
 

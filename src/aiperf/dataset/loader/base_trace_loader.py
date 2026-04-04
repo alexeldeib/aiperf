@@ -199,7 +199,69 @@ class BaseTraceDatasetLoader(BaseFileLoader, Generic[TraceT]):
             )
         )
 
-        if self.user_config.input.synthesis.should_synthesize():
+        synth_config = self.user_config.input.synthesis
+
+        # Apply turn stride to thin out turns within each session.
+        # Stride > 1 forces larger prefix-cache misses by skipping
+        # intermediate turns that would otherwise warm the cache.
+        if synth_config.turn_stride > 1:
+            stride = synth_config.turn_stride
+            original_turns = sum(len(v) for v in data.values())
+            data = {
+                sid: traces[::stride]
+                for sid, traces in data.items()
+                if traces[::stride]
+            }
+            kept = sum(len(v) for v in data.values())
+            self.info(
+                f"Turn stride {stride}: kept {kept:,} of "
+                f"{original_turns:,} turns across {len(data):,} sessions"
+            )
+
+        # Break sessions: give each turn a unique session_id so the server
+        # treats every request as a cold start (no prefix cache reuse).
+        if synth_config.break_sessions:
+            original_sessions = len(data)
+            broken: dict[str, list[TraceT]] = {}
+            seq = 0
+            for sid, traces in data.items():
+                for trace in traces:
+                    broken[f"{sid}__solo_{seq}"] = [trace]
+                    seq += 1
+            data = broken
+            self.info(
+                f"Break sessions: split {original_sessions:,} sessions into "
+                f"{len(data):,} single-turn sessions"
+            )
+
+        # Filter by minimum ISL. For messages-format traces, estimate token
+        # count from message content length (chars / 4 ≈ tokens).
+        if synth_config.min_isl is not None:
+            min_isl = synth_config.min_isl
+            before = sum(len(v) for v in data.values())
+            filtered: dict[str, list[TraceT]] = {}
+            for sid, traces in data.items():
+                kept_traces = []
+                for trace in traces:
+                    isl = getattr(trace, "input_length", None)
+                    if isl is None:
+                        msgs = getattr(trace, "messages", None)
+                        if msgs:
+                            isl = sum(
+                                len(m.get("content", "")) for m in msgs
+                            ) // 4
+                    if isl is not None and isl >= min_isl:
+                        kept_traces.append(trace)
+                if kept_traces:
+                    filtered[sid] = kept_traces
+            data = filtered
+            after = sum(len(v) for v in data.values())
+            self.info(
+                f"Min ISL {min_isl:,}: kept {after:,} of {before:,} turns "
+                f"across {len(data):,} sessions"
+            )
+
+        if synth_config.should_synthesize():
             data = self._apply_synthesis(data)
 
         return data

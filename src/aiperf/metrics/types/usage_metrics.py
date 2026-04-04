@@ -206,6 +206,74 @@ class UsageReasoningTokensMetric(BaseRecordMetric[int]):
         )
 
 
+class UsageCachedTokensMetric(BaseRecordMetric[int]):
+    """
+    API usage field cached (prefix-cache hit) token count metric.
+
+    This represents the number of prompt tokens served from the prefix cache
+    as reported in the API response's usage.prompt_tokens_details.cached_tokens
+    field. Reported by vLLM and TRT-LLM when prefix caching is enabled.
+
+    Formula:
+        Usage Cached Tokens = response.usage.prompt_tokens_details.cached_tokens (last non-None)
+    """
+
+    tag = "usage_cached_tokens"
+    header = "Usage Cached Tokens"
+    short_header = "Usage Cached"
+    short_header_hide_unit = True
+    unit = GenericMetricUnit.TOKENS
+    flags = (
+        MetricFlags.TOKENIZES_INPUT_ONLY
+        | MetricFlags.LARGER_IS_BETTER
+        | MetricFlags.NO_CONSOLE
+    )
+    required_metrics = None
+
+    def _parse_record(
+        self,
+        record: ParsedResponseRecord,
+        record_metrics: MetricRecordDict,
+    ) -> int:
+        """
+        Extract the API-reported cached token count from the record.
+
+        Cached tokens are nested in prompt_tokens_details.cached_tokens
+        (or input_tokens_details.cached_tokens) per the OpenAI API spec.
+
+        In streaming responses, each chunk reports cumulative totals, so we take
+        the last non-None value from the response stream by searching backwards.
+
+        Raises:
+            NoMetricValue: If the API did not provide cached token count.
+        """
+        for response in reversed(record.responses):
+            if response.usage:
+                cached = response.usage.cached_tokens
+                if cached is not None:
+                    return cached
+
+        raise NoMetricValue(
+            "Usage cached token count is not available in the record."
+        )
+
+
+class TotalUsageCachedTokensMetric(DerivedSumMetric[int, UsageCachedTokensMetric]):
+    """
+    Total API-reported cached (prefix-cache hit) tokens across all requests.
+
+    Formula:
+        ```
+        Total Usage Cached Tokens = Sum(Usage Cached Tokens)
+        ```
+    """
+
+    tag = "total_usage_cached_tokens"
+    header = "Total Usage Cached Tokens"
+    short_header = "Total Usage Cached"
+    short_header_hide_unit = True
+
+
 class TotalUsagePromptTokensMetric(DerivedSumMetric[int, UsagePromptTokensMetric]):
     """
     Total API-reported prompt tokens across all requests.

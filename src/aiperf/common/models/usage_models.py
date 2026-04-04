@@ -58,3 +58,17 @@ class Usage(dict):
             if isinstance(details, dict) and "reasoning_tokens" in details:
                 return details["reasoning_tokens"]
         return None
+
+    @property
+    def cached_tokens(self) -> int | None:
+        """Get cached (prefix-cache hit) token count from nested prompt details.
+
+        Cached tokens are nested in prompt_tokens_details.cached_tokens
+        or input_tokens_details.cached_tokens per the OpenAI API spec.
+        Reported by vLLM/TRT-LLM when prefix caching is enabled.
+        """
+        for details_key in self.PROMPT_DETAILS_KEYS:
+            details = self.get(details_key)
+            if isinstance(details, dict) and "cached_tokens" in details:
+                return details["cached_tokens"]
+        return None

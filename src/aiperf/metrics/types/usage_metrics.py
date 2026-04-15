@@ -254,3 +254,57 @@ class TotalUsageTokensMetric(DerivedSumMetric[int, UsageTotalTokensMetric]):
     header = "Total Usage Total Tokens"
     short_header = "Total Usage Total"
     short_header_hide_unit = True
+
+
+class UsageCachedTokensMetric(BaseRecordMetric[int]):
+    """
+    API-reported cached prompt tokens per request.
+
+    When prefix caching is enabled, the server reports how many prompt
+    tokens were served from the KV cache via prompt_tokens_details.cached_tokens.
+
+    Formula:
+        Usage Cached Tokens = response.usage.cached_tokens (last non-None)
+    """
+
+    tag = "usage_cached_tokens"
+    header = "Usage Cached Tokens"
+    short_header = "Usage Cached"
+    short_header_hide_unit = True
+    unit = GenericMetricUnit.TOKENS
+    flags = (
+        MetricFlags.PRODUCES_TOKENS_ONLY
+        | MetricFlags.LARGER_IS_BETTER
+        | MetricFlags.NO_CONSOLE
+    )
+    required_metrics = None
+
+    def _parse_record(
+        self,
+        record: ParsedResponseRecord,
+        record_metrics: MetricRecordDict,
+    ) -> int:
+        for response in reversed(record.responses):
+            if response.usage:
+                cached = response.usage.cached_tokens
+                if cached is not None:
+                    return cached
+        raise NoMetricValue(
+            "Usage cached token count is not available in the record."
+        )
+
+
+class TotalUsageCachedTokensMetric(DerivedSumMetric[int, UsageCachedTokensMetric]):
+    """
+    Total API-reported cached prompt tokens across all requests.
+
+    Formula:
+        ```
+        Total Usage Cached Tokens = Sum(Usage Cached Tokens)
+        ```
+    """
+
+    tag = "total_usage_cached_tokens"
+    header = "Total Usage Cached Tokens"
+    short_header = "Total Usage Cached"
+    short_header_hide_unit = True

@@ -111,6 +111,11 @@ class CompletionsEndpoint(BaseEndpoint):
                     self.debug(lambda: f"No choices found in response: {json_obj}")
                     return None
                 return self.make_text_response_data(choices[0].get("text"))
+            case None:
+                # Some servers emit usage-only or control chunks with
+                # object=null. Treat as "no data" rather than fatal.
+                self.debug(lambda: f"Skipping chunk with null object: {json_obj}")
+                return None
             case _:
                 object_type = json_obj.get("object")
                 raise ValueError(f"Unsupported OpenAI object type: {object_type!r}")

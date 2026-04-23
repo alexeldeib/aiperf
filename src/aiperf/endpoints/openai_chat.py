@@ -228,6 +228,12 @@ class ChatEndpoint(BaseEndpoint):
                 data_key = "message"
             case "chat.completion.chunk":
                 data_key = "delta"
+            case None:
+                # Some servers (e.g. vLLM with spec-dec + TP at certain
+                # stream boundaries) emit usage-only or control chunks
+                # with object=null. Treat as "no data" rather than fatal.
+                self.debug(lambda: f"Skipping chunk with null object: {json_obj}")
+                return None
             case _:
                 object_type = json_obj.get("object")
                 raise ValueError(f"Unsupported OpenAI object type: {object_type!r}")

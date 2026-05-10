@@ -5,6 +5,7 @@ from typing import Any, Literal, TypeVar
 
 from pydantic import ConfigDict, Field, model_validator
 
+from aiperf.common.enums import ConversationContextMode
 from aiperf.common.models import AIPerfBaseModel, Audio, Image, Text, Video
 from aiperf.plugin.enums import CustomDatasetType
 
@@ -236,6 +237,12 @@ class MooncakeTrace(AIPerfBaseModel):
     )
     session_id: str | None = Field(
         None, description="Unique identifier for the conversation session"
+    )
+    context_mode: ConversationContextMode | None = Field(
+        None,
+        description="Optional conversation context mode for this trace session. "
+        "Use 'message_array_with_responses' when each row is already a complete "
+        "request context and prior turns should not be appended by the worker.",
     )
 
     @model_validator(mode="after")

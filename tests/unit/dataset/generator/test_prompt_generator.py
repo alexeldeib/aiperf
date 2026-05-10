@@ -265,6 +265,17 @@ class TestPromptGeneratorComprehensive:
             tokenizer.eos_token_id,
         ]
 
+    def test_generate_cached_prompt_can_disable_block_separator(self, basic_config):
+        """Test cached prompt generation can avoid BOS/EOS block separators."""
+        tokenizer, config = basic_config
+        config.input_tokens.disable_block_separation = True
+        generator = PromptGenerator(config, tokenizer)
+
+        with patch.object(generator, "_sample_tokens", return_value=[42, 43, 44, 45, 46]):
+            generator._generate_cached_prompt(num_tokens=5, hash_ids=[1], block_size=5)
+
+        assert generator._cache[1] == [42, 43, 44, 45, 46]
+
     def test_cache_reuse_across_calls(self, basic_config):
         """Test that cache is reused across multiple calls."""
         tokenizer, config = basic_config

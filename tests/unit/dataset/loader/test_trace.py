@@ -539,6 +539,56 @@ class TestMooncakeTraceDatasetLoader:
         )
         assert loader._infer_context_mode(traces) is None
 
+    def test_infer_context_mode_explicit_hash_trace_mode(
+        self, mock_prompt_generator, default_user_config
+    ) -> None:
+        """Hash traces can explicitly opt into self-contained request contexts."""
+        traces = [
+            MooncakeTrace(
+                input_length=100,
+                hash_ids=[1, 2],
+                context_mode=ConversationContextMode.MESSAGE_ARRAY_WITH_RESPONSES,
+            ),
+            MooncakeTrace(
+                input_length=200,
+                hash_ids=[1, 3],
+                context_mode=ConversationContextMode.MESSAGE_ARRAY_WITH_RESPONSES,
+            ),
+        ]
+        loader = MooncakeTraceDatasetLoader(
+            filename="dummy.jsonl",
+            user_config=default_user_config,
+            prompt_generator=mock_prompt_generator,
+        )
+        assert (
+            loader._infer_context_mode(traces)
+            == ConversationContextMode.MESSAGE_ARRAY_WITH_RESPONSES
+        )
+
+    def test_infer_context_mode_mixed_explicit_modes_raises(
+        self, mock_prompt_generator, default_user_config
+    ) -> None:
+        """A single session cannot mix multiple explicit context modes."""
+        traces = [
+            MooncakeTrace(
+                input_length=100,
+                hash_ids=[1, 2],
+                context_mode=ConversationContextMode.MESSAGE_ARRAY_WITH_RESPONSES,
+            ),
+            MooncakeTrace(
+                input_length=200,
+                hash_ids=[1, 3],
+                context_mode=ConversationContextMode.DELTAS_WITHOUT_RESPONSES,
+            ),
+        ]
+        loader = MooncakeTraceDatasetLoader(
+            filename="dummy.jsonl",
+            user_config=default_user_config,
+            prompt_generator=mock_prompt_generator,
+        )
+        with pytest.raises(ValueError, match="multiple context_mode values"):
+            loader._infer_context_mode(traces)
+
     def test_convert_to_conversations_messages_sets_context_mode(
         self, mock_prompt_generator, default_user_config
     ) -> None:

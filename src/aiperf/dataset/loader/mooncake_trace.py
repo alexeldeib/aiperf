@@ -77,6 +77,16 @@ class MooncakeTraceDatasetLoader(BaseTraceDatasetLoader[MooncakeTrace]):
         self, traces: list[MooncakeTrace]
     ) -> ConversationContextMode | None:
         """Auto-detect MESSAGE_ARRAY_WITH_RESPONSES when all traces use pre-built messages."""
+        explicit_modes = {
+            trace.context_mode for trace in traces if trace.context_mode is not None
+        }
+        if len(explicit_modes) > 1:
+            raise ValueError(
+                "Mixed Mooncake traces with multiple context_mode values in the same session are unsupported."
+            )
+        if explicit_modes:
+            return next(iter(explicit_modes))
+
         raw_msg_trace_count = sum(1 for trace in traces if trace.messages is not None)
         if raw_msg_trace_count == len(traces):
             return ConversationContextMode.MESSAGE_ARRAY_WITH_RESPONSES

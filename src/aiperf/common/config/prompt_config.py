@@ -79,6 +79,20 @@ class InputTokensConfig(BaseConfig):
         ),
     ] = None
 
+    disable_block_separation: Annotated[
+        bool,
+        Field(
+            default=False,
+            description="Disable insertion of BOS/EOS separator tokens between hash-generated prompt blocks. "
+            "This is useful for tokenizers where decoding those special tokens emits literal text that "
+            "does not round-trip to the same token IDs on the server.",
+        ),
+        CLIParameter(
+            name=("--prompt-disable-block-separation",),
+            group=_CLI_GROUP,
+        ),
+    ] = False
+
 
 class OutputTokensConfig(BaseConfig):
     """

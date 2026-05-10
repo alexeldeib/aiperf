@@ -284,7 +284,10 @@ class PromptGenerator(BaseGenerator):
                 # at the beginning. Length is maintained and the prompt generates the expected
                 # number of tokens. If no BOS or EOS token is available, we don't insert one.
                 prompt_tokens: list[int] = []
-                if self.tokenizer.block_separation_token_id is not None:
+                if (
+                    not self.config.input_tokens.disable_block_separation
+                    and self.tokenizer.block_separation_token_id is not None
+                ):
                     prompt_tokens += [self.tokenizer.block_separation_token_id]
                     prompt_tokens += self._sample_tokens(current_block_size - 1)
                 else:
